@@ -979,3 +979,249 @@ export function calcularPoisson(
     };
   }
 }
+
+/* ==================== BINOMIAL NEGATIVA (PASCAL) ==================== */
+
+export type ModoBinNeg =
+  | "P(X = k)"
+  | "P(X < k)"
+  | "P(X ≤ k)"
+  | "P(X > k)"
+  | "P(X ≥ k)"
+  | "Intervalo k1 … k2";
+
+export type TipoIntervaloBinNeg =
+  | "k1 ≤ X ≤ k2"
+  | "k1 < X < k2"
+  | "k1 < X ≤ k2"
+  | "k1 ≤ X < k2";
+
+export interface PuntoBinNeg {
+  k: number;
+  probabilidad: number;
+  resaltado: boolean;
+}
+
+export interface ResultadoBinNeg {
+  ok: boolean;
+  error?: string;
+  tituloProb: string;
+  probabilidadTexto: string;
+  porcentajeTexto: string;
+  mediaTexto: string;
+  varianzaTexto: string;
+  desvTexto: string;
+  asimetriaTexto: string;
+  curtosisTexto: string;
+  grafica: {
+    puntos: PuntoBinNeg[];
+    media: number;
+    varianza: number;
+    sigma: number;
+    alfa3: number | null;
+    alfa4: number | null;
+  };
+}
+
+export function binNegIgual(r: number, p: number, k: number): number {
+  if (r < 1 || !Number.isInteger(r) || !(p > 0 && p <= 1)) return 0;
+  if (k < r || !Number.isInteger(k)) return 0;
+  if (p === 1) return k === r ? 1 : 0;
+
+  // log C(k - 1, r - 1) = lgamma(k) - lgamma(r) - lgamma(k - r + 1)
+  const logComb = logGamma(k) - logGamma(r) - logGamma(k - r + 1);
+  const logProb = logComb + r * Math.log(p) + (k - r) * Math.log(1 - p);
+  return Math.exp(logProb);
+}
+
+export function binNegOperando(
+  modo: Exclude<ModoBinNeg, "P(X = k)" | "Intervalo k1 … k2">,
+  r: number,
+  p: number,
+  k: number
+): number {
+  if (r < 1 || !(p > 0 && p <= 1)) return 0;
+  const fin = modo === "P(X ≤ k)" || modo === "P(X > k)" ? k : k - 1;
+  let suma = 0;
+  for (let i = r; i <= fin; i++) {
+    suma += binNegIgual(r, p, i);
+  }
+  const val = modo === "P(X > k)" || modo === "P(X ≥ k)" ? 1 - suma : suma;
+  return Math.max(0, Math.min(1, val));
+}
+
+export function binNegIntervalo(
+  tipo: TipoIntervaloBinNeg,
+  r: number,
+  p: number,
+  k1: number,
+  k2: number
+): number {
+  if (r < 1 || !(p > 0 && p <= 1) || k1 > k2) return 0;
+  if (k1 === k2) {
+    return tipo === "k1 ≤ X ≤ k2" ? binNegIgual(r, p, k1) : 0;
+  }
+  if (tipo === "k1 ≤ X ≤ k2") {
+    return binNegOperando("P(X ≤ k)", r, p, k2) - binNegOperando("P(X < k)", r, p, k1);
+  }
+  if (tipo === "k1 < X < k2") {
+    return binNegOperando("P(X < k)", r, p, k2) - binNegOperando("P(X ≤ k)", r, p, k1);
+  }
+  if (tipo === "k1 < X ≤ k2") {
+    return binNegOperando("P(X ≤ k)", r, p, k2) - binNegOperando("P(X ≤ k)", r, p, k1);
+  }
+  return binNegOperando("P(X < k)", r, p, k2) - binNegOperando("P(X < k)", r, p, k1);
+}
+
+export function calcularBinomialNegativa(
+  rawR: string,
+  rawP: string,
+  modo: ModoBinNeg,
+  rawK: string,
+  tipoIntervalo: TipoIntervaloBinNeg,
+  rawK1: string,
+  rawK2: string
+): ResultadoBinNeg {
+  const vacio: ResultadoBinNeg = {
+    ok: false,
+    tituloProb: "Probabilidad",
+    probabilidadTexto: "—",
+    porcentajeTexto: "—",
+    mediaTexto: "—",
+    varianzaTexto: "—",
+    desvTexto: "—",
+    asimetriaTexto: "—",
+    curtosisTexto: "—",
+    grafica: {
+      puntos: [],
+      media: 0,
+      varianza: 0,
+      sigma: 1,
+      alfa3: null,
+      alfa4: null,
+    },
+  };
+
+  try {
+    const r = parseEnteroEstricto(rawR, "r");
+    if (r < 1 || r > 1000) {
+      throw new Error("r debe ser un entero entre 1 y 1000.");
+    }
+
+    const pClean = rawP.trim().replace(",", ".");
+    if (!pClean) throw new Error("Ingresa la probabilidad p.");
+    const p = Number(pClean);
+    if (!Number.isFinite(p) || p < 0.0001 || p > 0.9999) {
+      throw new Error("p debe estar entre 0.0001 y 0.9999.");
+    }
+
+    let prob = 0;
+    let tituloProb = "Probabilidad";
+    let resaltar: (x: number) => boolean;
+    let kMax = r;
+
+    if (modo === "P(X = k)") {
+      const k = parseEnteroEstricto(rawK, "k");
+      if (k < r || k > 10000) {
+        throw new Error(`k debe ser un entero entre r (${r}) y 10 000.`);
+      }
+      prob = binNegIgual(r, p, k);
+      tituloProb = `P(X = ${k})`;
+      resaltar = (x) => x === k;
+      kMax = k;
+    } else if (modo !== "Intervalo k1 … k2") {
+      const k = parseEnteroEstricto(rawK, "k");
+      if (k < r || k > 10000) {
+        throw new Error(`k debe ser un entero entre r (${r}) y 10 000.`);
+      }
+      prob = binNegOperando(modo, r, p, k);
+      const sim =
+        modo === "P(X < k)"
+          ? "<"
+          : modo === "P(X ≤ k)"
+          ? "≤"
+          : modo === "P(X > k)"
+          ? ">"
+          : "≥";
+      tituloProb = `P(X ${sim} ${k})`;
+      resaltar =
+        modo === "P(X < k)"
+          ? (x) => x < k
+          : modo === "P(X ≤ k)"
+          ? (x) => x <= k
+          : modo === "P(X > k)"
+          ? (x) => x > k
+          : (x) => x >= k;
+      kMax = k;
+    } else {
+      const k1 = parseEnteroEstricto(rawK1, "k1");
+      const k2 = parseEnteroEstricto(rawK2, "k2");
+      if (k1 < r || k2 < r || k1 > 10000 || k2 > 10000) {
+        throw new Error(`k1 y k2 deben ser enteros entre r (${r}) y 10 000.`);
+      }
+      if (k1 > k2) {
+        throw new Error("k1 debe ser menor o igual que k2.");
+      }
+      prob = binNegIntervalo(tipoIntervalo, r, p, k1, k2);
+      const izq =
+        tipoIntervalo === "k1 ≤ X ≤ k2" || tipoIntervalo === "k1 ≤ X < k2"
+          ? "≤"
+          : "<";
+      const der =
+        tipoIntervalo === "k1 ≤ X ≤ k2" || tipoIntervalo === "k1 < X ≤ k2"
+          ? "≤"
+          : "<";
+      tituloProb = `P(${k1} ${izq} X ${der} ${k2})`;
+      resaltar =
+        tipoIntervalo === "k1 ≤ X ≤ k2"
+          ? (x) => k1 <= x && x <= k2
+          : tipoIntervalo === "k1 < X < k2"
+          ? (x) => k1 < x && x < k2
+          : tipoIntervalo === "k1 < X ≤ k2"
+          ? (x) => k1 < x && x <= k2
+          : (x) => k1 <= x && x < k2;
+      kMax = k2;
+    }
+
+    const media = r / p;
+    const varianza = (r * (1 - p)) / (p * p);
+    const sigma = Math.sqrt(varianza);
+    const alfa3 = p === 1 ? null : (2 - p) / Math.sqrt(r * (1 - p));
+    const alfa4 = p === 1 ? null : 3 + (p * p) / (r * (1 - p)) + 6 / r;
+
+    const hasta = Math.min(r + 300, Math.max(kMax + 2, Math.floor(media + 4 * sigma)));
+    const puntos: PuntoBinNeg[] = [];
+    for (let x = r; x <= hasta; x++) {
+      puntos.push({
+        k: x,
+        probabilidad: binNegIgual(r, p, x),
+        resaltado: resaltar(x),
+      });
+    }
+
+    return {
+      ok: true,
+      tituloProb,
+      probabilidadTexto: prob.toFixed(6),
+      porcentajeTexto: `${(prob * 100).toFixed(4)} %`,
+      mediaTexto: media.toFixed(4),
+      varianzaTexto: varianza.toFixed(4),
+      desvTexto: sigma.toFixed(4),
+      asimetriaTexto: alfa3 === null ? "N/D" : alfa3.toFixed(4),
+      curtosisTexto: alfa4 === null ? "N/D" : alfa4.toFixed(4),
+      grafica: {
+        puntos,
+        media,
+        varianza,
+        sigma,
+        alfa3,
+        alfa4,
+      },
+    };
+  } catch (err) {
+    return {
+      ...vacio,
+      error: err instanceof Error ? err.message : "Datos inválidos.",
+    };
+  }
+}

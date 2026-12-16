@@ -4,14 +4,15 @@ import React, { useState } from "react";
 import HiperGeometrica from "../ui/HiperGeometrica";
 import Normal from "../ui/Normal";
 import Poisson from "../ui/Poisson";
+import BinomialNegativa from "../ui/BinomialNegativa";
 
 type DistribucionId =
   | "todas"
   | "hipergeometrica"
   | "normal"
   | "poisson"
-  | "binomial"
-  | "binomial-negativa";
+  | "binomial-negativa"
+  | "binomial";
 
 interface OpcionDistribucion {
   id: DistribucionId;
@@ -24,8 +25,8 @@ const DISTRIBUCIONES: OpcionDistribucion[] = [
   { id: "hipergeometrica", nombre: "Hipergeométrica", disponible: true },
   { id: "normal", nombre: "Normal", disponible: true },
   { id: "poisson", nombre: "Poisson", disponible: true },
+  { id: "binomial-negativa", nombre: "Binomial Negativa", disponible: true },
   { id: "binomial", nombre: "Binomial", disponible: false },
-  { id: "binomial-negativa", nombre: "Binomial Negativa", disponible: false },
 ];
 
 export default function Home() {
@@ -50,10 +51,10 @@ export default function Home() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-slate-200">
-              Activas: <strong className="text-amber-300">3</strong>
+              Activas: <strong className="text-amber-300">4</strong>
             </span>
             <span className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-slate-200">
-              Pendientes: <strong className="text-slate-300">Binomial, Bin. Negativa</strong>
+              Pendiente: <strong className="text-slate-300">Binomial</strong>
             </span>
           </div>
         </div>
@@ -103,14 +104,16 @@ export default function Home() {
             <HiperGeometrica />
             <Normal />
             <Poisson />
+            <BinomialNegativa />
           </div>
         )}
 
         {seleccion === "hipergeometrica" && <HiperGeometrica />}
         {seleccion === "normal" && <Normal />}
         {seleccion === "poisson" && <Poisson />}
+        {seleccion === "binomial-negativa" && <BinomialNegativa />}
 
-        {(seleccion === "binomial" || seleccion === "binomial-negativa") && (
+        {seleccion === "binomial" && (
           <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-2 shadow-2xs">
             <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
               Pendiente de código / captura
@@ -120,7 +123,7 @@ export default function Home() {
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
               Cuando te pasen el código o capturas de{" "}
-              <strong>{distribucionActual?.nombre}</strong>, lo sumamos a{" "}
+              <strong>Binomial</strong>, lo sumamos a{" "}
               <code>lib/distribuciones.ts</code> y creamos su componente.
             </p>
           </section>
