@@ -1225,3 +1225,174 @@ export function calcularBinomialNegativa(
     };
   }
 }
+
+/* ==================== BINOMIAL ==================== */
+
+export interface FilaBinomialCalc {
+  k: number;
+  probabilidad: number;
+  acumulada: number;
+  proporcionPct: number;
+}
+
+export interface ResultadoBinomial {
+  ok: boolean;
+  error?: string;
+  nNum: number;
+  xNum: number;
+  pNum: number;
+  qNum: number;
+  resultadoExacto: string;
+  porcentajeExacto: string;
+  comoMaximoTexto: string;
+  alMenosTexto: string;
+  estadisticos: {
+    media: string;
+    varianza: string;
+    desviacion: string;
+    q: string;
+  };
+  filas: FilaBinomialCalc[];
+  grafica: {
+    datos: FilaBinomialCalc[];
+    media: number;
+    xSeleccionado: number;
+    nota: string;
+  };
+}
+
+export function binomialPmf(n: number, p: number, k: number): number {
+  if (n < 1 || !Number.isInteger(n) || k < 0 || k > n || !Number.isInteger(k)) {
+    return 0;
+  }
+  if (p === 0) return k === 0 ? 1 : 0;
+  if (p === 1) return k === n ? 1 : 0;
+
+  const logComb = logGamma(n + 1) - logGamma(k + 1) - logGamma(n - k + 1);
+  const logProb = logComb + k * Math.log(p) + (n - k) * Math.log(1 - p);
+  return Math.exp(logProb);
+}
+
+export function calcularBinomial(
+  rawN: string,
+  rawX: string,
+  rawP: string
+): ResultadoBinomial {
+  const vacio: ResultadoBinomial = {
+    ok: false,
+    nNum: 12,
+    xNum: 4,
+    pNum: 0.4,
+    qNum: 0.6,
+    resultadoExacto: "—",
+    porcentajeExacto: "—",
+    comoMaximoTexto: "—",
+    alMenosTexto: "—",
+    estadisticos: {
+      media: "—",
+      varianza: "—",
+      desviacion: "—",
+      q: "—",
+    },
+    filas: [],
+    grafica: {
+      datos: [],
+      media: 4.8,
+      xSeleccionado: 4,
+      nota: "",
+    },
+  };
+
+  try {
+    const nStr = rawN.trim();
+    const xStr = rawX.trim();
+    const pStr = rawP.trim().replace(",", ".");
+
+    if (!nStr) throw new Error("Ingresa el número de ensayos (n).");
+    if (!xStr) throw new Error("Ingresa el número de éxitos (x).");
+    if (!pStr) throw new Error("Ingresa la probabilidad de éxito (p).");
+
+    if (!/^\d+$/.test(nStr)) {
+      throw new Error("El número de ensayos (n) debe ser un entero ≥ 1.");
+    }
+    const nNum = parseInt(nStr, 10);
+    if (nNum < 1 || nNum > 2000) {
+      throw new Error("El número de ensayos (n) debe estar entre 1 y 2000.");
+    }
+
+    if (!/^\d+$/.test(xStr)) {
+      throw new Error("El número de éxitos (x) debe ser un entero ≥ 0.");
+    }
+    const xNum = parseInt(xStr, 10);
+    if (xNum < 0 || xNum > nNum) {
+      throw new Error(`El número de éxitos (x) debe estar entre 0 y ${nNum}.`);
+    }
+
+    const pNum = Number(pStr);
+    if (!Number.isFinite(pNum) || pNum < 0 || pNum > 1) {
+      throw new Error("La probabilidad de éxito (p) debe estar entre 0 y 1.");
+    }
+
+    const qNum = 1 - pNum;
+    const probs: number[] = [];
+    for (let k = 0; k <= nNum; k++) {
+      probs.push(binomialPmf(nNum, pNum, k));
+    }
+
+    const exacta = probs[xNum];
+    const acumulada = Math.min(
+      1,
+      probs.slice(0, xNum + 1).reduce((acc, v) => acc + v, 0)
+    );
+    const alMenos = Math.min(
+      1,
+      probs.slice(xNum).reduce((acc, v) => acc + v, 0)
+    );
+
+    const media = nNum * pNum;
+    const varianza = nNum * pNum * qNum;
+    const desviacion = Math.sqrt(varianza);
+
+    const maxProb = Math.max(...probs, 1e-12);
+    let acumRunning = 0;
+    const filas: FilaBinomialCalc[] = probs.map((prob, k) => {
+      acumRunning = Math.min(1, acumRunning + prob);
+      return {
+        k,
+        probabilidad: prob,
+        acumulada: acumRunning,
+        proporcionPct: (prob / maxProb) * 100,
+      };
+    });
+
+    return {
+      ok: true,
+      nNum,
+      xNum,
+      pNum,
+      qNum,
+      resultadoExacto: exacta.toFixed(6),
+      porcentajeExacto: `${(exacta * 100).toFixed(2)}%`,
+      comoMaximoTexto: `${acumulada.toFixed(6)} (${(acumulada * 100).toFixed(2)}%)`,
+      alMenosTexto: `${alMenos.toFixed(6)} (${(alMenos * 100).toFixed(2)}%)`,
+      estadisticos: {
+        media: media.toFixed(4),
+        varianza: varianza.toFixed(4),
+        desviacion: desviacion.toFixed(4),
+        q: qNum.toFixed(4),
+      },
+      filas,
+      grafica: {
+        datos: filas,
+        media,
+        xSeleccionado: xNum,
+        nota: `Distribución binomial n = ${nNum}, p = ${pNum} · La barra roja destaca x = ${xNum}. La línea punteada indica μ = ${media.toFixed(2)}.`,
+      },
+    };
+  } catch (err) {
+    return {
+      ...vacio,
+      error: err instanceof Error ? err.message : "Datos inválidos.",
+    };
+  }
+}

@@ -5,6 +5,7 @@ import HiperGeometrica from "../ui/HiperGeometrica";
 import Normal from "../ui/Normal";
 import Poisson from "../ui/Poisson";
 import BinomialNegativa from "../ui/BinomialNegativa";
+import Binomial from "../ui/Binomial";
 
 type DistribucionId =
   | "todas"
@@ -17,21 +18,19 @@ type DistribucionId =
 interface OpcionDistribucion {
   id: DistribucionId;
   nombre: string;
-  disponible: boolean;
 }
 
 const DISTRIBUCIONES: OpcionDistribucion[] = [
-  { id: "todas", nombre: "Ver todas", disponible: true },
-  { id: "hipergeometrica", nombre: "Hipergeométrica", disponible: true },
-  { id: "normal", nombre: "Normal", disponible: true },
-  { id: "poisson", nombre: "Poisson", disponible: true },
-  { id: "binomial-negativa", nombre: "Binomial Negativa", disponible: true },
-  { id: "binomial", nombre: "Binomial", disponible: false },
+  { id: "todas", nombre: "Ver todas" },
+  { id: "hipergeometrica", nombre: "Hipergeométrica" },
+  { id: "normal", nombre: "Normal" },
+  { id: "poisson", nombre: "Poisson" },
+  { id: "binomial-negativa", nombre: "Binomial Negativa" },
+  { id: "binomial", nombre: "Binomial" },
 ];
 
 export default function Home() {
   const [seleccion, setSeleccion] = useState<DistribucionId>("todas");
-  const distribucionActual = DISTRIBUCIONES.find((d) => d.id === seleccion);
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -51,10 +50,7 @@ export default function Home() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-slate-200">
-              Activas: <strong className="text-amber-300">4</strong>
-            </span>
-            <span className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-slate-200">
-              Pendiente: <strong className="text-slate-300">Binomial</strong>
+              Activas: <strong className="text-amber-300">5 de 5</strong>
             </span>
           </div>
         </div>
@@ -73,26 +69,13 @@ export default function Home() {
                   key={item.id}
                   type="button"
                   onClick={() => setSeleccion(item.id)}
-                  className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+                  className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
                     activa
                       ? "border-blue-700 bg-blue-700 text-white"
-                      : item.disponible
-                      ? "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                      : "border-dashed border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
+                      : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
                   }`}
                 >
-                  <span>{item.nombre}</span>
-                  {!item.disponible && (
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                        activa
-                          ? "bg-blue-800 text-blue-100"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      Pendiente
-                    </span>
-                  )}
+                  {item.nombre}
                 </button>
               );
             })}
@@ -105,6 +88,7 @@ export default function Home() {
             <Normal />
             <Poisson />
             <BinomialNegativa />
+            <Binomial />
           </div>
         )}
 
@@ -112,22 +96,7 @@ export default function Home() {
         {seleccion === "normal" && <Normal />}
         {seleccion === "poisson" && <Poisson />}
         {seleccion === "binomial-negativa" && <BinomialNegativa />}
-
-        {seleccion === "binomial" && (
-          <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-2 shadow-2xs">
-            <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-              Pendiente de código / captura
-            </span>
-            <h2 className="text-lg font-bold text-slate-900">
-              {distribucionActual?.nombre}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Cuando te pasen el código o capturas de{" "}
-              <strong>Binomial</strong>, lo sumamos a{" "}
-              <code>lib/distribuciones.ts</code> y creamos su componente.
-            </p>
-          </section>
-        )}
+        {seleccion === "binomial" && <Binomial />}
       </main>
     </div>
   );
